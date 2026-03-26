@@ -1,0 +1,93 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  HELPER
+  VIEWER
+}
+
+model User {
+  id           Int             @id @default(autoincrement())
+  username     String          @unique
+  passwordHash String
+  email        String?
+  role         Role            @default(VIEWER)
+  teamMembers  TeamMember[]
+  stationHelpers StationHelper[]
+  scorecards   ScoreCard[]
+}
+
+model Competition {
+  id        Int       @id @default(autoincrement())
+  name      String
+  startTime DateTime?
+  status    String    @default("pending") // pending | active | finished
+  location  String    @default("liget")
+  stations  Station[]
+  teams     Team[]
+}
+
+model Team {
+  id            Int          @id @default(autoincrement())
+  name          String
+  className     String
+  routeCode     String       @unique
+  totalPoints   Int          @default(0)
+  competition   Competition  @relation(fields: [competitionId], references: [id])
+  competitionId Int
+  members       TeamMember[]
+  scorecards    ScoreCard[]
+}
+
+model TeamMember {
+  id       Int     @id @default(autoincrement())
+  team     Team    @relation(fields: [teamId], references: [id])
+  teamId   Int
+  user     User    @relation(fields: [userId], references: [id])
+  userId   Int
+  isLeader Boolean @default(false)
+}
+
+model Station {
+  id            Int             @id @default(autoincrement())
+  number        Int
+  name          String
+  mapCoords     String?
+  maxPoints     Int             @default(10)
+  competition   Competition     @relation(fields: [competitionId], references: [id])
+  competitionId Int
+  helpers       StationHelper[]
+  scorecards    ScoreCard[]
+}
+
+model ScoreCard {
+  id             Int      @id @default(autoincrement())
+  team           Team     @relation(fields: [teamId], references: [id])
+  teamId         Int
+  station        Station  @relation(fields: [stationId], references: [id])
+  stationId      Int
+  pointsEarned   Int
+  notes          String?
+  recordedAt     DateTime @default(now())
+  recordedBy     User     @relation(fields: [recordedByUserId], references: [id])
+  recordedByUserId Int
+
+  @@unique([teamId, stationId])
+}
+
+model StationHelper {
+  id        Int     @id @default(autoincrement())
+  station   Station @relation(fields: [stationId], references: [id])
+  stationId Int
+  user      User    @relation(fields: [userId], references: [id])
+  userId    Int
+  confirmed Boolean @default(false)
+}
